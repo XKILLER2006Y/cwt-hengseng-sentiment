@@ -3,7 +3,7 @@ Subject: HengSeng Sentiment Agent assessment - Samar Rai
 
 Hi Gilad,
 
-Repository: <REPO_URL>
+Repository: https://github.com/sam5260/cwt-hengseng-sentiment
 
 What it is
 - Python pipeline, standard library only, covering HKEX and KRX, five assets each.

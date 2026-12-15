@@ -15,6 +15,7 @@ predicts the next bar's return and a logistic model its direction, scored
 strictly out of sample.
 
 Author: **Samar Rai** · samarrai2612@gmail.com · Python 3.10+, standard library only.
+Repository: https://github.com/sam5260/cwt-hengseng-sentiment
 
 ---
 

@@ -65,12 +65,13 @@ validation, not a market edge.
 - **Sustained uptime.** Both remaining social lanes are public endpoints with
   no SLA. They are paced and time-budgeted, and they degrade to zero for a
   source rather than failing the run.
-- **Repo hosting.** No remote has been created or pushed from this checkout.
+- **Repo hosting.** Public repository: https://github.com/sam5260/cwt-hengseng-sentiment
+  (branch `main`, commit `e42f3bf` at first publish).
 
 ## Reviewer reproduction
 
 ```bash
-git clone <REPO_URL> && cd cwt-hengseng-sentiment
+git clone https://github.com/sam5260/cwt-hengseng-sentiment && cd cwt-hengseng-sentiment
 python run.py demo        # no keys, deterministic, writes out/report.html
 python run.py selftest    # 47 tests
 python run.py run --days 10   # live, still no keys
@@ -90,22 +91,17 @@ Worst-case estimate at current config: $0.00. `APIFY_MAX_COST_USD` still gates
 the run — the guard prices every event first and refuses when the cap cannot
 cover the estimate, so a future paid actor cannot slip past it.
 
-## Publish the repo (user action — not run here)
+## Repo
+
+Published and public: https://github.com/sam5260/cwt-hengseng-sentiment (branch `main`).
+
+`out/`, `out-live/`, `.env*` and `*.zip` were never tracked; the only generated
+artifact in history is `docs/sample_report.html`, labelled LIVE in its badge.
+
+Re-check before any future push:
 
 ```bash
-cd cwt-hengseng-sentiment
-git init -b main
-git add .
-git commit -m "CWT HengSeng sentiment agent: free multi-source pipeline, walk-forward report"
-# create an empty repo on GitHub first, then:
-git remote add origin https://github.com/<user>/cwt-hengseng-sentiment.git
-git push -u origin main
-```
-
-Before committing, confirm:
-
-```bash
-python tools/secret_scan.py --history   # after git init
+python tools/secret_scan.py --history   # scans tracked content and history
 git status --short                      # no .env, no out/, no *.zip
 ```
 
