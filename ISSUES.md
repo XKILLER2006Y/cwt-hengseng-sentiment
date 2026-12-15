@@ -657,3 +657,36 @@ print('bars', b[0], b[-1]); print('posts', p[0], p[-1]); print('news', n[0], n[-
 ```
 
 *Report generated 2026-12-15 against `1da3d7b`.*
+
+---
+
+## Round 2 — audit of push `1142f15`
+
+Audited 2026-12-15 13:13 UTC against `1142f15d` (`fix: enforce the budget cap, isolate price lanes, and cut every lane to the window`). Baseline `1da3d7bd`.
+
+**Verdict: FAIL** — predicates: 7 fixed · 8 open · 0 regressed; claims: 11 held · 5 violated; smoke pass.
+
+### Fixed since round 1 (predicate-verified)
+
+| id | evidence |
+|---|---|
+| B1 | `pipeline._budget_cap()` reads `APIFY_MAX_COST_USD` (default 3.00); `assert_within_budget` raises when `total > cap + 1e-9` and when cap < 0 |
+| B1b | `test_budget_guard_refuses_when_the_plan_clears_the_cap` mocks `cost_plan -> (4.5, [])` and asserts `RuntimeError`; `test_pipeline_reads_the_cap_from_the_environment` covers 2.50, empty, non-numeric |
+| B2 | `prices.fetch_all` wraps each symbol in `try/except (RuntimeError, OSError)` and logs; one dead symbol contributes 0 bars; test `test_price_lane_isolates_a_dead_symbol` |
+| B3 | `fetch_lihkg` applies `_cutoff(days)`; `thread_created_at` is stored. Caveat: the cutoff is the bump time (`last_reply_time`/`post_time`), not `create_time` — a 2017 mega-thread bumped today is still included by design, now stated in `docs/REQUIREMENTS_CHECKLIST.md:17` |
+| H1 | `daily.evaluate_daily` passes `None` as logistic pred_ret; `report._daily_exchange_table` renders `—` for None; test `test_logistic_daily_mae_is_not_borrowed_from_ridge` |
+| H2 | no paired test added; README and SUBMISSION_EMAIL now call the gap "suggestive, not significant" and report per-arm `ci95_halfwidth` (±4.0pp) from `pipeline.py:382-388` |
+| H5 | `fetch_news` applies `_cutoff(days)` before `max_per_asset`; live news 145 -> 73; test `test_news_drops_headlines_outside_the_window` |
+
+Verified here: `python run.py selftest` — Ran 53 tests, OK; `doctor` exit 0; `demo` exit 0 (n=550, ridge 0.6309); `tools/secret_scan.py` OK; smoke pass.
+
+### Still open
+
+Predicates (8): **B3b** (no wall-clock deadline in `fetch_lihkg`), **H3** (bootstrap ignores clustering), **H4** (pooled panel undisclosed), **M1** (`minDailyTrain` counts rows), **M5** (3-char Telegram query), **M6** (`_solve` pivot), **M7** (docs test count), **M8** (live-number reproducibility caveat).
+
+Claims violated (5): **C4** — `README.md:104` still promises "per-lane cool-down and deadline" and only Telegram has one; **C9** — CI ignores clustering; **C10** — pooling undisclosed; **C12** — `README.md:66` promises no network calls on a same-day rerun, caches are gitignored; **C13** — `TODO.md:5` still says `Tests: 46` vs 53.
+
+### New finding
+
+**N1 — LOW — stale docstring contradicts the new cap default.**
+`src/hengagent/ingest/free.py:858`: *"The free lane totals $0.00, so the default cap of 0.00 passes and any priced source added later fails closed until the cap is raised."* The code default is now `pipeline.DEFAULT_MAX_COST_USD = 3.0` (`pipeline.py:36`), and a priced source estimated under $3 would pass, not fail closed. Docstring only; no behaviour change.
