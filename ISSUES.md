@@ -680,6 +680,8 @@ Audited 2026-12-15 13:13 UTC against `1142f15d` (`fix: enforce the budget cap, i
 
 Verified here: `python run.py selftest` — Ran 53 tests, OK; `doctor` exit 0; `demo` exit 0 (n=550, ridge 0.6309); `tools/secret_scan.py` OK; smoke pass.
 
+Live re-run of `1142f15` at 2026-12-15 13:15 UTC (fresh checkout, no cache): counts hold — 459 posts · 73 news · 655 bars · 655 feature rows · 120 splits · 600 bar predictions · 50 daily · $0.00; spans confirmed in `manifest.spans` (bars 2026-12-02→2026-12-15, posts 2026-12-07→2026-12-15, news 2026-12-07→2026-12-15). Metrics moved in four hours: ridge acc 49.8% same but MAE 0.00780 vs README 0.00756, IC +0.028 vs +0.039, logistic 52.0% vs 52.7%, majority 56.2% vs 56.3%, ablation price 48.0% vs 47.8%, sentiment 54.5% vs 54.3%. This is the M8/#9 finding again — same-day reruns still drift.
+
 ### Still open
 
 Predicates (8): **B3b** (no wall-clock deadline in `fetch_lihkg`), **H3** (bootstrap ignores clustering), **H4** (pooled panel undisclosed), **M1** (`minDailyTrain` counts rows), **M5** (3-char Telegram query), **M6** (`_solve` pivot), **M7** (docs test count), **M8** (live-number reproducibility caveat).
