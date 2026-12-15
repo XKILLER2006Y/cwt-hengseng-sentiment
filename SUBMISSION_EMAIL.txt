@@ -1,0 +1,78 @@
+To: gilad@crowdwisdomtrading.com
+Subject: HengSeng Sentiment Agent assessment - Samar Rai
+
+Hi Gilad,
+
+Repository: <REPO_URL>
+
+What it is
+- Python pipeline, standard library only, covering HKEX and KRX, five assets each.
+- Two social sources per exchange: HKEX = LIHKG + Telegram, KRX = Naver Finance
+  + Telegram. News via Yahoo Finance RSS with a Google News RSS fallback.
+  Prices via Yahoo 60-minute bars.
+- Every source is a free public endpoint. No Apify token, no Exa key, no account,
+  no spend. A run costs $0.00 and the manifest records that per source.
+- n+1 is defined two ways and both are scored out of sample:
+  1) the next 60-minute bar after the current bar;
+  2) the close of the next local trading day.
+- A budget guard still reads APIFY_MAX_COST_USD (default 3.00), prices each
+  event before it fires, and refuses to run when the cap cannot cover the
+  estimate. With free endpoints the estimate is 0.00, so it never trips.
+
+Reproduce in three commands
+  git clone <REPO_URL> && cd cwt-hengseng-sentiment
+  python run.py demo
+  python run.py selftest
+
+  For the live pull: python run.py run --days 10
+  No environment variables, no keys, no signup.
+
+Endpoints
+- LIHKG: https://lihkg.com/api_v2 (public JSON, throttled, best-effort lane)
+- Naver Finance: https://m.stock.naver.com/front-api/discussion/list
+- Telegram: https://t.me/s/<channel>?q=<term> (public preview search)
+- News: https://feeds.finance.yahoo.com/rss/2.0/headline + news.google.com/rss
+- Prices: https://query2.finance.yahoo.com/v8/finance/chart, interval=60m, range=10d
+
+Honest results
+- LIVE RUN COMPLETED on 2026-12-15, 10-day window, all free endpoints:
+  459 posts (LIHKG 0 asset mentions, Naver 450, Telegram 9), 145 news items,
+  655 bars, 600 out-of-sample bar predictions, 50 next-day predictions.
+  Cost $0.00. The report carries a LIVE badge and the live counts, and a live
+  sample is committed at docs/sample_report.html.
+- Next-bar direction accuracy: ridge 49.2% versus 56.3% majority baseline,
+  95% CI 45.2-53.2%; Spearman IC +0.039; logistic 52.3%. The bar model did not
+  beat the baseline in this window.
+- Next-day direction accuracy: ridge 48.0% versus 38.0% majority (HKEX 52.0%,
+  KRX 44.0%, IC -0.158).
+- Ablation on identical splits, which is the question that matters: price
+  columns only 47.8% (IC -0.014), sentiment columns only 53.8% (IC -0.031),
+  both 49.2% (IC +0.039). The text layer carries more directional information
+  than the price series in this window, and adding price on top of it lowers
+  accuracy. Ten days is a small sample; the table exists so the claim can be
+  checked rather than asserted.
+- LIHKG is the one weak lane. Its keyword index still answers with 2017-2018
+  mega-threads, and its category feed is rate-limited from this host. The lane
+  fetched 6 finance threads, all of them about US names, so HKEX asset
+  mentions came from Telegram only in this window. That is visible in the
+  per-source breakdown, not hidden.
+- The DEMO run is a separate deterministic fixture, clearly labelled DEMO:
+  3,612 posts (LIHKG 1,354; Naver 1,351; Telegram 907), 193 news, 600 bars,
+  55 splits, 550 bar predictions, 50 daily predictions, logistic 62.2% versus
+  50.9% majority, ridge IC +0.401. It plants a weak sentiment signal on
+  purpose. It proves the pipeline, alignment and validation, not a market edge.
+
+Assumptions
+- n+1 means the next 60-minute bar; a next-trading-day close prediction is the
+  second reading of the brief.
+- Telegram is the second social source on both exchanges because its public
+  previews serve HK and KR channels without an account.
+- Social sentiment is lexicon-based with negation handling, with an optional
+  OpenAI-compatible scorer. No fees, slippage or borrow costs are modelled
+  beyond a 10 bp position band.
+
+There are no tokens to send. Nothing in this repository needs a credential.
+
+Best,
+Samar Rai
+samarrai2612@gmail.com

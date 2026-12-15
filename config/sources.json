@@ -1,0 +1,33 @@
+{
+  "free": {
+    "lihkg": {
+      "keywordsPerAsset": 1,
+      "maxThreads": 6,
+      "maxPages": 2,
+      "pageSize": 30,
+      "gapSeconds": 20
+    },
+    "naver": {
+      "pageSize": 30,
+      "maxPages": 3
+    },
+    "telegram": {
+      "channels": ["financialjuice", "bloomberg", "scmpnews", "koreatimes"],
+      "maxPages": 8,
+      "timeoutSeconds": 180
+    },
+    "news": {
+      "maxPerAsset": 15
+    }
+  },
+  "prices": {
+    "interval": "60m",
+    "range": "10d",
+    "barMinutes": 60
+  },
+  "validation": {
+    "minTrain": 40,
+    "minDailyTrain": 40,
+    "embargoBars": 1
+  }
+}

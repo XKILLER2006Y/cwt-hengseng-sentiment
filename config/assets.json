@@ -1,0 +1,74 @@
+{
+  "assets": [
+    {
+      "symbol": "0700.HK",
+      "name": "Tencent Holdings",
+      "exchange": "HKEX",
+      "aliases": ["tencent", "騰訊控股", "騰訊", "腾讯", "00700", "0700", "700"],
+      "cashtags": ["0700", "700"]
+    },
+    {
+      "symbol": "9988.HK",
+      "name": "Alibaba Group",
+      "exchange": "HKEX",
+      "aliases": ["alibaba", "baba", "阿里巴巴", "09988", "9988"],
+      "cashtags": ["9988", "BABA"]
+    },
+    {
+      "symbol": "3690.HK",
+      "name": "Meituan",
+      "exchange": "HKEX",
+      "aliases": ["meituan", "美團", "美团", "03690", "3690"],
+      "cashtags": ["3690"]
+    },
+    {
+      "symbol": "1810.HK",
+      "name": "Xiaomi",
+      "exchange": "HKEX",
+      "aliases": ["xiaomi", "小米集團", "小米集团", "小米", "01810", "1810"],
+      "cashtags": ["1810"]
+    },
+    {
+      "symbol": "1299.HK",
+      "name": "AIA Group",
+      "exchange": "HKEX",
+      "aliases": ["aia", "友邦保險", "友邦保险", "友邦", "01299", "1299"],
+      "cashtags": ["1299"]
+    },
+    {
+      "symbol": "005930.KS",
+      "name": "Samsung Electronics",
+      "exchange": "KRX",
+      "aliases": ["samsung electronics", "samsung", "삼성전자", "삼성", "005930"],
+      "cashtags": ["005930"]
+    },
+    {
+      "symbol": "000660.KS",
+      "name": "SK Hynix",
+      "exchange": "KRX",
+      "aliases": ["sk hynix", "hynix", "sk하이닉스", "하이닉스", "000660"],
+      "cashtags": ["000660"]
+    },
+    {
+      "symbol": "035420.KS",
+      "name": "NAVER",
+      "exchange": "KRX",
+      "aliases": ["naver", "네이버", "035420"],
+      "cashtags": ["035420"]
+    },
+    {
+      "symbol": "035720.KS",
+      "name": "Kakao",
+      "exchange": "KRX",
+      "aliases": ["kakao", "카카오", "035720"],
+      "cashtags": ["035720"]
+    },
+    {
+      "symbol": "373220.KS",
+      "name": "LG Energy Solution",
+      "exchange": "KRX",
+      "aliases": ["lg energy solution", "lg에너지솔루션", "엘지에너지솔루션", "373220"],
+      "cashtags": ["373220"]
+    }
+  ]
+}
