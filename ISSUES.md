@@ -9,9 +9,10 @@ Every finding below was reproduced on this checkout. Line numbers are from `1da3
 **Headline:** the pipeline runs, the tests pass, the report renders, and the docs are
 unusually honest about the weak results. What is not honest — in the strict sense — is a
 handful of claims that the code no longer backs: a budget guard that cannot refuse, a
-price lane that can kill a run the README says cannot die, a daily table metric that is
-computed from the wrong model, and an ablation conclusion stated as fact when it is
-inside the noise band. Those are the four to fix before this goes to a reviewer.
+price lane that can kill a run the README says cannot die, a daily table metric computed
+from the wrong model, an ablation conclusion stated as fact when it is inside the noise
+band, and a "10-day window" in which half the news is eight months old. Those are the five
+to fix before this goes to a reviewer.
 
 ## Verdict
 
@@ -24,6 +25,7 @@ inside the noise band. Those are the four to fix before this goes to a reviewer.
 | H2 | HIGH | ablation | conclusion stated as fact; the gap is inside the CI |
 | H3 | HIGH | statistics | bootstrap CI treats 600 clustered predictions as independent |
 | H4 | HIGH | modelling | pooled panel, no symbol or exchange identity, undisclosed |
+| H5 | HIGH | data window | the "10-day window" is three different windows; half the news is 8 months old |
 | M1–M8 | MEDIUM | various | see below |
 | L1–L6 | LOW | cleanup | dead code, stale doc numbers |
 
@@ -393,6 +395,53 @@ way, **write the limitation down** if you keep pooling as-is:
 
 ---
 
+### H5 — The "10-day window" is three different windows, and half the news is eight months old
+
+**Where** `src/hengagent/ingest/free.py:125-126` (`_cutoff`), `:474` (Naver only),
+`:649` (Telegram only), `:695-749` (news, no cutoff), `config/sources.json` → `prices.range = "10d"`
+
+**Evidence**, measured on the live run of this checkout:
+
+```
+bars   655  span 2026-12-02T00:00Z -> 2026-12-15T07:30Z   = 13.3 calendar days
+posts  459  span 2026-12-07T01:02Z -> 2026-12-15T09:04Z   =  8.0 calendar days
+news   145  span 2026-04-11T04:21Z -> 2026-12-15T04:52Z   = 248 calendar days
+news older than 10 days: 72 of 145
+```
+
+Three lanes, three spans, one label. `README.md:153` calls the window
+`2026-12-02 00:00 → 2026-12-15 07:30 UTC` — 13.3 days, not 10 — because Yahoo's
+`range=10d` means ten *trading* days, which is ~2 weeks of calendar time. Posts cover
+8 days because the Naver discussion feed only holds recent items. News has no cutoff at
+all: **72 of 145 headlines are older than ten days**, the oldest from April.
+
+Requirement 8 is "posts for the last 10 days" and requirement 5 is "most recent and
+relevant news". Neither is true for news, and the bars table overruns by 33%.
+
+**Fix** — apply one cutoff to every lane and report the real span:
+
+```python
+# free.py — fetch_news
+cutoff = _cutoff(days)
+...
+for row in batch:
+    stamp = parse_dt(row["publishedDate"])
+    if stamp < cutoff:
+        continue
+```
+
+```python
+# prices.py — make the range honest, or clamp after parse
+bars = [bar for bar in bars if bar.ts >= cutoff]
+```
+
+Then in `pipeline._window()`, report per-lane spans rather than one banner string, and
+have `manifest.json` carry `window_bars`, `window_posts`, `window_news` separately.
+A reviewer who opens `news.jsonl` will otherwise find April headlines inside a
+"10-day" run, which is the single most visible data-integrity problem in the repo.
+
+---
+
 ## MEDIUM
 
 ### M1 — `min_train` in the daily model counts rows, not days
@@ -430,17 +479,7 @@ which looks like a rendering bug to a reader.
 *Fix:* `LOG.warning("skipping %s: only %d bars", asset.symbol, len(series))` and add
 `assets_skipped` to `manifest.json`.
 
-### M5 — `fetch_news` applies no date cutoff
-
-`src/hengagent/ingest/free.py:695-749`. Google's query carries `when:{days}d`; Yahoo's
-RSS does not, and `parse_rss` never filters. Old headlines can enter the news feature.
-`_news_for_asset` also hardcodes `rows[:15]` (free.py:747) instead of reading
-`maxPerAsset` from config (free.py:760).
-
-*Fix:* filter in `fetch_news` with `_cutoff(days)` exactly as Naver and Telegram do, and
-pass `max_per_asset` into `_news_for_asset`.
-
-### M6 — `telegram_queries` picks a three-letter search term for AIA
+### M5 — `telegram_queries` picks a three-letter search term for AIA
 
 `src/hengagent/ingest/free.py:618-630` takes `min(pool, key=len)`. For AIA Group the only
 ASCII alias is `aia`, so the lane searches `q=aia` — a term that matches everything and
@@ -449,7 +488,7 @@ nothing. It returned 0 fresh in the run under test.
 *Fix:* require `len(alias) >= 4`; fall back to `asset.name` (AIA Group) rather than a
 3-character token.
 
-### M7 — `_solve` fabricates a pivot and returns garbage instead of failing
+### M6 — `_solve` fabricates a pivot and returns garbage instead of failing
 
 `src/hengagent/model.py:20-21`
 
@@ -469,7 +508,7 @@ if abs(work[pivot][column]) < 1e-12:
     raise ValueError(f"singular design matrix at column {column}")
 ```
 
-### M8 — Docs disagree on the test count
+### M7 — Docs disagree on the test count
 
 | File | Line | Says | Actual |
 |---|---|---|---|
@@ -485,6 +524,32 @@ Ran 47 tests in 2.299s
 
 *Fix:* make the count derive from the run (`python run.py selftest` prints it) and stop
 copying it into three files by hand.
+
+### M8 — The committed live numbers do not reproduce from a fresh clone
+
+The committed sample was generated `2026-12-15 08:36 UTC`. A fresh clone of the same
+commit, run at `2026-12-15 09:07 UTC` — 31 minutes later — produced:
+
+| Metric | Committed | Fresh clone |
+|---|---|---|
+| Ridge direction acc | 49.2% | 49.2% (rounded) |
+| Ridge MAE / IC | 0.00762 / +0.039 | 0.00762 / +0.039 |
+| Majority baseline | 56.3% | 56.2% |
+| Ablation price-only | 47.8% | 48.0% |
+| Logistic direction acc | 52.3% | 52.2% |
+
+Same window string, same counts (459 / 145 / 655), different digits. Live endpoints move
+while the reviewer is reading. `README.md:66` promises that a rerun "on the same day makes
+no network calls" — true only *inside a checkout that already has `out/cache/`*, which a
+reviewer cloning fresh does not.
+
+*Fix:* either commit the day's cache (`out/cache/*.json`, ~80 files, under 10 MB) so the
+sample is byte-reproducible, or add one line to the README:
+
+> Live numbers depend on when you run them. The committed sample was captured at
+> 2026-12-15 08:36 UTC; a fresh clone later the same day differs in the last digit.
+
+The second option costs nothing and is the honest one.
 
 ---
 
@@ -541,13 +606,18 @@ These were attacked directly and held. Changing them risks breaking working beha
 
 1. **B1** (guard) and **B3** (LIHKG window) — both are honesty fixes; each is under an
    hour and each removes a claim a reviewer can disprove with one `grep`.
-2. **H1** (daily logistic metric) — a two-line change plus its regression test.
-3. **B2** (price isolation) — ten lines, makes the "a lane cannot kill the run" sentence
+2. **H5** (news cutoff) — 72 of 145 headlines are outside the window and the oldest is from
+   April. This is the finding a reviewer will hit first, because it is visible in
+   `news.jsonl` without reading any code.
+3. **H1** (daily logistic metric) — a two-line change plus its regression test.
+4. **B2** (price isolation) — ten lines, makes the "a lane cannot kill the run" sentence
    true.
-4. **H3** then **H2** — fix the interval first, then rewrite the ablation sentence to match
+5. **H3** then **H2** — fix the interval first, then rewrite the ablation sentence to match
    what the interval allows.
-5. **M3** (`has_posts`) — cheapest real modelling improvement in the list.
-6. The rest as cleanup.
+6. **M3** (`has_posts`) — cheapest real modelling improvement in the list.
+7. **M8** (reproducibility note) — one README line, closes the widest gap between promise
+   and behaviour.
+8. The rest as cleanup.
 
 ## Appendix — commands run
 
@@ -563,11 +633,27 @@ python run.py demo              # exit 0, ablation price 52.2 / sentiment 63.3 /
 python run.py run --days 10     # live pull, exit 0
 python tools/secret_scan.py     # OK: no secrets
 
+# live run of this checkout (window 2026-12-02 -> 2026-12-15)
+#   459 posts | 145 news | 655 bars | 655 feature rows
+#   120 splits | 600 bar predictions | 50 daily predictions | $0.00
+#   ridge 49.2% | logistic 52.2% | majority 56.2% | MAE 0.00762 | IC +0.039
+#   ablation: price 48.0% | sentiment 53.8% | both 49.2%
+
 git ls-files | Select-String 'pycache|\.pyc|\.env|^out/'
 git grep -n "APIFY_MAX_COST_USD" -- src        # no output  -> B1
-git grep -n "_cutoff(" -- src                  # no LIHKG, no news  -> B3, M5
+git grep -n "_cutoff(" -- src                  # no LIHKG, no news  -> B3, H5
 git grep -n "APIFY_MAX_COST_USD" -- docs README.md STARTUP.md .env.example SUBMISSION_EMAIL.txt
 python -c "import json; d=json.load(open('out/metrics.json'))['daily']['methods']; print(d['ridge']['mae']==d['logistic']['mae'], d['ridge']['ic']==d['logistic']['ic'])"   # True True -> H1
+
+# lane spans -> H5
+python -c "import json,io; from datetime import datetime;
+b=sorted({x['ts'] for x in map(json.loads, io.open('out/bars.jsonl',encoding='utf-8'))});
+p=sorted({x['created_at'] for x in map(json.loads, io.open('out/posts.jsonl',encoding='utf-8'))});
+n=sorted({x['published_at'] for x in map(json.loads, io.open('out/news.jsonl',encoding='utf-8'))});
+print('bars', b[0], b[-1]); print('posts', p[0], p[-1]); print('news', n[0], n[-1])"
+# bars  2026-12-02T00:00:00Z -> 2026-12-15T07:30:00Z   (13.3 days)
+# posts 2026-12-07T01:02:04Z -> 2026-12-15T09:04:35Z   ( 8.0 days)
+# news  2026-04-11T04:21:00Z -> 2026-12-15T04:52:10Z   (248 days, 72/145 older than 10d)
 ```
 
 *Report generated 2026-12-15 against `1da3d7b`.*
